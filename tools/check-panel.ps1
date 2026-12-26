@@ -15,7 +15,7 @@ public static class PanelCheck {
 '@
 $process = Get-Process -Id $ProcessId
 
-$panel = [PanelCheck]::FindWindow("SideStage.Panel","窗翎 · PanePlume")
+$panel = [PanelCheck]::FindWindow("SideStage.Panel",$null)
 [uint32]$ownerPid = 0
 [void][PanelCheck]::GetWindowThreadProcessId($panel,[ref]$ownerPid)
 if ($process.Name -ne "PanePlume" -or !$panel -or $ownerPid -ne $ProcessId) {

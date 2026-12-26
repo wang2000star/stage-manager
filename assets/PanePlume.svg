@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<title>窗翎 · PanePlume</title>
+<title>PanePlume</title>
 <defs>
  <linearGradient id="sky" x1="0" y1="0" x2=".8" y2="1">
   <stop stop-color="#254572"/><stop offset=".45" stop-color="#18214b"/><stop offset="1" stop-color="#100d32"/>

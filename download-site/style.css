@@ -16,18 +16,23 @@ small{letter-spacing:.12em;font-weight:700;color:#5047ca}
 .demo:before,.demo:after,.photo:after{content:"";position:absolute;inset:12% -10% 0;background:#504faa;clip-path:polygon(0 72%,32% 24%,57% 58%,84% 25%,100% 51%,100% 100%,0 100%);z-index:-1}
 .demo:after{inset:33% -10% -10%;background:#242960;transform:scaleX(-1)}
 .rail{position:absolute;inset:9% 78% 9% 3%;display:flex;flex-direction:column;justify-content:space-around}
-button{background:none;border:0;color:#fff;font:600 2cqw/1.4 "Segoe UI",sans-serif;cursor:pointer;padding:0}
-button span{display:block;height:11cqw;margin:0 6% 6%;border-radius:1.5cqw;background:linear-gradient(130deg,#213f64,#5bd6cd);border:1px solid #ffffff7a}
+button{min-height:42px;background:none;border:0;color:#fff;font:600 clamp(10px,2cqw,15px)/1.36 "Segoe UI","Microsoft YaHei",sans-serif;text-shadow:0 1px 3px #171a54;cursor:pointer;padding:0}
+button span{position:relative;display:block;height:11cqw;margin:0 6% 6%;border-radius:1.5cqw;background:linear-gradient(130deg,#213f64,#5bd6cd);border:1px solid #ffffff7a}
 button:nth-child(2) span{background:linear-gradient(45deg,#fdac88,#a74276)}button:nth-child(3) span{background:linear-gradient(45deg,#bd93ec,#6557bd)}
+button span:before,button span:after{content:"";position:absolute;border-radius:.75cqw;box-shadow:0 .5cqw 1cqw #11112745}
+button span:before{inset:12% 25% 23% 10%;background:linear-gradient(#fff 22%,#c2c4df 22% 29%,#fff 29% 44%,#e2e2ee 44% 51%,#fff 51%)}
+button span:after{inset:38% 10% 10% 37%;background:radial-gradient(circle at 68% 29%,#ffefc2 0 12%,transparent 13%),linear-gradient(145deg,#2e427f,#8189bf);border:.4cqw solid white}
+button:focus-visible{outline:2px solid white;outline-offset:4px;border-radius:6px}
 button[aria-pressed=true] span,button:hover span{outline:.38cqw solid white;outline-offset:.5cqw}
-.stage{position:absolute;inset:18% 6% 13% 28%;--c:#278e99;--d:#96e9ce}
-[data-scene="1"] .stage{--c:#b14667;--d:#ffc78f;inset:10% 9% 20% 26%}
-[data-scene="2"] .stage{--c:#6353bc;--d:#c3bbff;inset:23% 5% 10% 32%}
+.stage{position:absolute;pointer-events:none;inset:18% 6% 13% 28%;--c:#278e99;--d:#96e9ce}
+[data-group="1"]{--c:#b14667;--d:#ffc78f;inset:10% 9% 20% 26%}
+[data-group="2"]{--c:#6353bc;--d:#c3bbff;inset:23% 5% 10% 32%}
+[data-scene="0"] [data-group="0"],[data-scene="1"] [data-group="1"],[data-scene="2"] [data-group="2"]{z-index:1}
 .sheet,.photo{position:absolute;background:#fff;border-radius:2cqw;box-shadow:0 2cqw 5cqw #0b143c55}
 .sheet{inset:0 17% 10% 0;padding:6%}.sheet:before{content:'•••';letter-spacing:.25em;display:block;color:var(--c);font-size:2.4cqw}
-.sheet b{font-size:4cqw}.sheet i{display:block;height:1.4cqw;border-radius:1cqw;margin-top:2cqw;background:#e7e8f4;width:70%}.sheet i:nth-of-type(2n){width:49%}
+.sheet b{font-size:3.9cqw;line-height:1.2;display:block}.sheet i{display:block;height:1.4cqw;border-radius:1cqw;margin-top:2cqw;background:#e7e8f4;width:70%}.sheet i:nth-of-type(2n){width:49%}
 .photo{inset:35% 0 0 35%;border:1cqw solid white;overflow:hidden;isolation:isolate;background:radial-gradient(circle at 69% 32%,#ffefc2 0 12%,transparent 12.5%),linear-gradient(145deg,var(--c),var(--d))}
-.photo:after{background:var(--c);inset:25% -5% 0}.guide{border-top:1px solid #e0e0ee;grid-template-columns:1.3fr 1fr}.guide img{display:block;width:min(100%,340px);margin:auto;border-radius:20px;box-shadow:0 15px 50px #25275518}
+.photo:after{background:var(--c);inset:25% -5% 0}.guide{border-top:1px solid #e0e0ee;grid-template-columns:1.3fr 1fr}.guide img{display:block;height:auto;width:min(100%,340px);margin:auto;border-radius:20px;box-shadow:0 15px 50px #25275518}
 h2{font-size:36px;margin:14px 0 32px}h3{margin:26px 0 8px}.guide p{font-size:16px;margin:0}
 details{margin-top:28px}summary{cursor:pointer}code{display:block;overflow-wrap:anywhere}
 article{max-width:740px;margin:70px auto}.policy{white-space:pre-wrap;overflow-wrap:anywhere}

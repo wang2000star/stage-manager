@@ -5,7 +5,7 @@ $name="PanePlume-$version"
 $zip="发布/$name-win-x64.zip"
 $dir=New-Item -Force -Type Directory "发布/$name"
 if(Test-Path $zip){throw 'Archive already exists. Preserve existing releases.'}
-$files=@("build/PanePlume.exe","README.md","README.zh-CN.md","LICENSE","PRIVACY.md","PRIVACY.en.md","验证记录.md","docs/settings.png","docs/icon.png","docs/Store.md")
+$files=@("build/PanePlume.exe","README.md","README.zh-CN.md","LICENSE","PRIVACY.md","PRIVACY.en.md","验证记录.md","docs/Validation.md","docs/settings.png","docs/settings.en.png","docs/icon.png","docs/Store.md")
 foreach($p in $files){
     $dest=Join-Path $dir ($p -replace '^build/','')
     New-Item -Type Directory -Force (Split-Path $dest) |Out-Null

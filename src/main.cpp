@@ -1,4 +1,5 @@
 #include "paint.h"
+#include "language.h"
 #include "motion.h"
 #include <windowsx.h>
 #include <imm.h>
@@ -14,6 +15,7 @@
 #include <gdiplus.h>
 
 namespace {
+using ui::pick;
 constexpr wchar_t panelClass[] = L"SideStage.Panel", testClass[] = L"SideStage.Sandbox",
                   tileClass[] = L"SideStage.Card";
 constexpr wchar_t prefs[] = L"Software\\SideStage";
@@ -796,6 +798,7 @@ std::wstring runCommand() {
 }
 #endif
 void loadPrefs() {
+    ui::use(ui::Language::System);
     if (sandbox) {
         view.smart = false;
         return;
@@ -811,6 +814,8 @@ void loadPrefs() {
         view.together = (value & 128) != 0;
         view.edgeOnly = (value & 256) != 0;
         view.labels = (value & 512) != 0;
+        const auto language = ui::decode((value >> 10) & 3);
+        if (language != ui::Language::System) ui::use(language);
         view.motion = std::min(2, (int)((value >> 4) & 3));
     }
 #ifndef PANEPLUME_STORE
@@ -825,7 +830,8 @@ void savePrefs() {
     if (sandbox) return;
     DWORD value = (view.enabled ? 1 : 0) | (view.focus ? 2 : 0) | (view.smart ? 4 : 0) |
                   (view.right ? 8 : 0) | (view.motion << 4) | (view.preferStage ? 64 : 0) |
-                  (view.together ? 128 : 0) | (view.edgeOnly ? 256 : 0) | (view.labels ? 512 : 0);
+                  (view.together ? 128 : 0) | (view.edgeOnly ? 256 : 0) | (view.labels ? 512 : 0) |
+                  (static_cast<DWORD>(ui::preference) << 10);
     RegSetKeyValueW(HKEY_CURRENT_USER, prefs, L"Options", REG_DWORD, &value, sizeof value);
 }
 void setStartup() {
@@ -841,7 +847,10 @@ void setStartup() {
     if (status == ERROR_SUCCESS)
         view.startup = !view.startup;
     else
-        MessageBoxW(panel, L"无法修改当前用户的登录启动项。", L"窗翎", MB_OK | MB_ICONWARNING);
+        MessageBoxW(
+            panel,
+            pick(L"无法修改当前用户的登录启动项。", L"Could not change startup for this Windows account."),
+            ui::name(), MB_OK | MB_ICONWARNING);
 #endif
 }
 void hotkey();
@@ -862,8 +871,9 @@ void tray(DWORD action) {
     n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     n.hIcon = view.logo;
     n.uCallbackMessage = trayEvent;
-    wcscpy_s(n.szTip,
-             view.enabled ? (view.focus ? L"窗翎 · 专注模式" : L"窗翎 · 自由切换") : L"窗翎 · 已暂停");
+    wcscpy_s(n.szTip, ui::name());
+    wcscat_s(n.szTip, L" · ");
+    wcscat_s(n.szTip, ui::mode(view.enabled, view.focus));
     trayOk = Shell_NotifyIconW(action, &n) != FALSE;
 }
 void hotkey() {
@@ -894,6 +904,36 @@ UINT fitDpi(UINT desired, RECT area) {
     return std::max(1, std::min({(int)desired, (int)(area.right - area.left) * 96 / panelWidth,
                                  (int)(area.bottom - area.top) * 96 / panelHeight}));
 }
+void setLanguage(ui::Language choice) {
+    ui::use(choice);
+    SetWindowTextW(panel, ui::name());
+    tray(NIM_MODIFY);
+    invalidate(panel);
+    for (auto &t : tiles)
+        if (t.h && t.source) invalidate(t.h);
+}
+void languageMenu() {
+    if (menuActive) return;
+    auto menu = CreatePopupMenu();
+    if (!menu) return;
+    menuActive = true;
+    AppendMenuW(menu, MF_STRING, 1, pick(L"跟随系统", L"Use system language"));
+    AppendMenuW(menu, MF_STRING, 2, L"English");
+    AppendMenuW(menu, MF_STRING, 3, L"简体中文");
+    CheckMenuRadioItem(menu, 1, 3, 1 + static_cast<UINT>(ui::preference), MF_BYCOMMAND);
+    auto rect = buttons[LanguageMenu];
+    POINT p{scaled(rect.x + rect.w, panelDpi(panel)), scaled(rect.y + rect.h, panelDpi(panel))};
+    ClientToScreen(panel, &p);
+    UINT chosen =
+        TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_RIGHTBUTTON, p.x, p.y, 0, panel, nullptr);
+    DestroyMenu(menu);
+    menuActive = false;
+    if (chosen && chosen <= 3) {
+        setLanguage(ui::decode(chosen - 1));
+        savePrefs();
+    }
+    requestSync();
+}
 void options() {
     if (menuActive) return;
     menuActive = true;
@@ -901,12 +941,12 @@ void options() {
     auto option = [&](UINT id, const wchar_t *title, bool checked = false) {
         AppendMenuW(m, MF_STRING | (checked ? MF_CHECKED : 0), id, title);
     };
-    option(1, L"同一应用的窗口一起显示", view.together);
-    option(2, L"仅在鼠标靠边时显示侧栏", view.edgeOnly);
-    option(3, L"始终显示窗口标题", view.labels);
+    option(1, pick(L"同一应用的窗口一起显示", L"Group windows by app"), view.together);
+    option(2, pick(L"仅在鼠标靠边时显示侧栏", L"Show the strip only at the screen edge"), view.edgeOnly);
+    option(3, pick(L"始终显示窗口标题", L"Always show window titles"), view.labels);
     if (view.group > 1) {
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        option(4, L"从当前组移出前台窗口");
+        option(4, pick(L"从当前组移出前台窗口", L"Remove the active window from the group"));
     }
     POINT p{scaled(172, panelDpi(panel)), scaled(648, panelDpi(panel))};
     ClientToScreen(panel, &p);
@@ -936,6 +976,9 @@ void options() {
 void action(Button b) {
     bool enforce = false;
     switch (b) {
+    case LanguageMenu:
+        languageMenu();
+        return;
     case Minimize:
         ShowWindow(panel, SW_MINIMIZE);
         return;
@@ -1031,20 +1074,22 @@ void context(HWND target) {
                 add(100 + (UINT)entries.size(), title.c_str());
             }
         sep();
-        if (active) add(50, L"加入当前组\tShift + 单击");
+        if (active) add(50, pick(L"加入当前组\tShift + 单击", L"Add to current group\tShift + click"));
         if (entries.size() > 1)
-            add(51, L"解散这一组");
+            add(51, pick(L"解散这一组", L"Ungroup these windows"));
         else
-            add(53, L"专注时保持此窗口展开", w->excluded ? MF_CHECKED : 0);
+            add(53, pick(L"专注时保持此窗口展开", L"Keep visible in focus mode"),
+                w->excluded ? MF_CHECKED : 0);
         sep();
     }
-    if (view.group > 1) add(Split, L"解散当前组");
-    add(52, L"打开窗翎设置");
-    add(Enabled, view.enabled ? L"暂停调度" : L"启用调度");
-    add(Focus, L"专注模式", view.focus ? MF_CHECKED : 0);
-    add(Smart, L"智能隐藏", view.smart ? MF_CHECKED : 0);
+    if (view.group > 1) add(Split, pick(L"解散当前组", L"Ungroup current windows"));
+    add(52, pick(L"打开窗翎设置", L"Open PanePlume settings"));
+    add(Enabled,
+        view.enabled ? pick(L"暂停调度", L"Pause switching") : pick(L"启用调度", L"Resume switching"));
+    add(Focus, ui::focus(), view.focus ? MF_CHECKED : 0);
+    add(Smart, ui::smartHide(), view.smart ? MF_CHECKED : 0);
     sep();
-    add(Quit, L"退出窗翎");
+    add(Quit, ui::quit());
     POINT p{};
     GetCursorPos(&p);
     SetForegroundWindow(panel);
@@ -1093,8 +1138,8 @@ LRESULT CALLBACK cardProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         bool joining = drag.tile == h && std::abs(drag.distance) >= px(dragThreshold);
         auto second = lookup(t->partner), third = lookup(t->third);
         paintCard(h, {w ? w->icon : nullptr, second ? second->icon : nullptr, third ? third->icon : nullptr},
-                  joining ? L"松开加入当前组" : t->caption, t->members, t->hover || t->labels || joining,
-                  t->thumb != nullptr);
+                  joining ? pick(L"松开加入当前组", L"Drop to group") : t->caption, t->members,
+                  t->hover || t->labels || joining, t->thumb != nullptr);
         return 0;
     }
     case WM_LBUTTONDOWN: {
@@ -1255,6 +1300,9 @@ LRESULT CALLBACK panelProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         if (panel) requestSync();
         break;
     case WM_SETTINGCHANGE:
+        if (panel && ui::preference == ui::Language::System && ui::chinese != ui::systemChinese())
+            setLanguage(ui::Language::System);
+        [[fallthrough]];
     case WM_DISPLAYCHANGE:
         if (panel) updateDesktop();
         return 0;
@@ -1305,6 +1353,10 @@ LRESULT CALLBACK panelProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP + 32:
         if (!sandbox) return 0;
+        if (wp == 3 && lp >= 0 && lp <= 2) {
+            setLanguage(ui::decode(static_cast<unsigned>(lp)));
+            return static_cast<LRESULT>(ui::preference);
+        }
         if (wp == 1) {
             groupApplications(lp != 0);
             sync(true);
@@ -1443,8 +1495,8 @@ int run(bool background) {
     if (!makeClass(name, panelProc, IDC_ARROW) || !makeClass(tileClass, cardProc, IDC_HAND)) return 1;
     auto scale = fitDpi(dpi, work);
     int w = scaled(panelWidth, scale), h = scaled(panelHeight, scale);
-    panel = CreateWindowExW(WS_EX_APPWINDOW, name, L"窗翎 · PanePlume",
-                            WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX, (work.left + work.right - w) / 2,
+    panel = CreateWindowExW(WS_EX_APPWINDOW, name, ui::name(), WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX,
+                            (work.left + work.right - w) / 2,
                             std::max((int)work.top, (int)(work.top + work.bottom - h) / 2), w, h, nullptr,
                             nullptr, instance, nullptr);
     if (!panel) return 2;
@@ -1461,7 +1513,10 @@ int run(bool background) {
         }
     }
     if (!hook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND)) {
-        MessageBoxW(nullptr, L"无法监听前台窗口，窗翎将退出。", L"窗翎", MB_ICONERROR);
+        MessageBoxW(nullptr,
+                    pick(L"无法监听前台窗口，窗翎将退出。",
+                         L"PanePlume could not monitor window changes and will close."),
+                    ui::name(), MB_ICONERROR);
         DestroyWindow(panel);
         return 4;
     }
@@ -1492,7 +1547,7 @@ int WINAPI wWinMain(HINSTANCE app, HINSTANCE, PWSTR args, int) {
     instance = app;
     sandbox = !wcscmp(args, L"--sandbox");
     HANDLE single =
-        CreateMutexW(nullptr, FALSE, sandbox ? L"Local\\SideStage.Sandbox" : L"Local\\SideStage.Desktop");
+        CreateMutexW(nullptr, FALSE, sandbox ? L"Local\\PanePlume.Sandbox" : L"Local\\SideStage.Desktop");
     if (!single) return 1;
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         HWND h = FindWindowW(sandbox ? testClass : panelClass, nullptr);

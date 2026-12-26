@@ -6,6 +6,7 @@
 constexpr int panelWidth = 484, panelHeight = 697, cardWidth = 158, cardHeight = 112;
 enum Button {
     None,
+    LanguageMenu,
     Minimize,
     Close,
     Enabled,
@@ -27,6 +28,7 @@ struct Area {
     int x, y, w, h;
 };
 constexpr Area buttons[End] = {{},
+                               {275, 10, 114, 34},
                                {395, 10, 36, 34},
                                {435, 10, 36, 34},
                                {24, 58, 436, 133},

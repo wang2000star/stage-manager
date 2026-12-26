@@ -1,4 +1,4 @@
-# 窗翎 · PanePlume 0.4.0
+# 窗翎 0.4.1
 
 [English](README.md) · **简体中文** · [官网下载](https://wfz521.com/paneplume/zh-CN/) · [GitHub 发布](https://github.com/wang2000star/stage-manager/releases/latest) · [隐私](PRIVACY.md)
 
@@ -7,6 +7,10 @@
 <img src="docs/settings.png" alt="窗翎便携版设置" width="360">
 
 Windows 11 x64 上的台前调度工具。双击 PanePlume.exe 运行。首次打开是自由切换模式，默认使用左侧预览，开启智能隐藏，关闭专注模式和登录启动。无需管理员权限。
+
+## 界面语言
+
+默认跟随 Windows 语言偏好。点击设置页右上角的地球图标，可以在「跟随系统」「简体中文」和「English」之间切换。设置、右键菜单和通知区域提示即时生效，选择会保存在当前用户的配置中。商店版的开始菜单名称由 Windows 的语言设置决定。
 
 ## 选择切换动画
 
@@ -62,8 +66,8 @@ Windows 11 x64 上的台前调度工具。双击 PanePlume.exe 运行。首次�
 使用带有 Windows SDK、C++ 工具和 Clang 的 Visual Studio 2022，以及 PowerShell 7。在项目根目录运行。
 
 ```powershell
-./build.ps1
+./build.ps1 -CheckLanguages -CheckMotion
 ./build.ps1 -Test
 ```
 
-构建脚本使用 clang-cl、静态运行库及 Windows 原生 API。输出为 build/PanePlume.exe。测试会在交互式桌面创建临时窗口并切换焦点，使用独立 --sandbox 实例，只管理测试窗口，不注册快捷键、写入偏好或创建托盘项。如果测试提示等待焦点，请选中 Fixture 1。测试期间避免切换焦点，测试完成后窗口会关闭。
+构建脚本使用 clang-cl、静态运行库及 Windows 原生 API。输出为 build/PanePlume.exe。第一条命令在后台核对两种语言的界面尺寸、动画插值和帧调度。第二条命令会在交互式桌面创建临时窗口并切换焦点，使用独立 --sandbox 实例，只管理测试窗口，不注册快捷键、写入偏好或创建托盘项。如果测试提示等待焦点，请选中 Fixture 1。测试期间避免切换焦点，测试完成后窗口会关闭。

@@ -1,10 +1,16 @@
 #include "paint.h"
+#include "language.h"
 #include <objidl.h>
 #include <gdiplus.h>
 #include <cmath>
 #include <algorithm>
 using namespace Gdiplus;
+#ifdef PANEPLUME_LAYOUT_TEST
+#include <cstdio>
+int layoutFailures = 0;
+#endif
 namespace {
+using ui::pick;
 using Ink = ARGB;
 constexpr Ink paper = 0xfff5f6fb, white = 0xffffffff, ink = 0xff1b2137, muted = 0xff616982,
               accent = 0xff5651de;
@@ -41,13 +47,24 @@ struct Canvas {
     }
     void text(const wchar_t *s, float x, float y, float w, float h, float size, Ink c, bool bold = false,
               bool center = false) {
-        Font f(L"Microsoft YaHei UI", size, bold ? FontStyleBold : FontStyleRegular, UnitPixel);
+        Font f(pick(L"Microsoft YaHei UI", L"Segoe UI"), size, bold ? FontStyleBold : FontStyleRegular,
+               UnitPixel);
         SolidBrush b(c);
         StringFormat fmt;
         fmt.SetAlignment(center ? StringAlignmentCenter : StringAlignmentNear);
         fmt.SetLineAlignment(StringAlignmentCenter);
         fmt.SetFormatFlags(StringFormatFlagsNoWrap);
         fmt.SetTrimming(StringTrimmingEllipsisCharacter);
+#ifdef PANEPLUME_LAYOUT_TEST
+        RectF bounds{};
+        if (g.MeasureString(s, -1, &f, PointF{}, &fmt, &bounds) != Ok || bounds.Width > w + .5f ||
+            bounds.Height > h + 1.0f) {
+            if (layoutFailures < 20)
+                std::wprintf(L"Text exceeds %.0f x %.0f at %.0f,%.0f (%.1f x %.1f) %ls\n", w, h, x, y,
+                             bounds.Width, bounds.Height, s);
+            layoutFailures++;
+        }
+#endif
         g.DrawString(s, -1, &f, RectF{x, y, w, h}, &fmt, &b);
     }
     void icon(HICON h, float x, float y, float size) {
@@ -124,24 +141,35 @@ struct Canvas {
             line(x + 5.f, y + 17, x + 15.f, y + 17, 0x99ffffff, 1.5f);
         }
         g.Restore(state);
-        text(L"台前调度", 44, 73, 145, 36, 23, white, true);
-        toggle(165, 81, v.enabled, true);
-        std::wstring label = v.enabled ? (v.focus ? L"专注模式" : L"自由切换") : L"已暂停";
-        if (v.enabled) label += L"   ·   " + std::to_wstring(v.count) + L" 个窗口";
-        text(label.c_str(), 45, 111, 207, 25, 14, 0xffe8e9ff);
-        const wchar_t *hint = !v.enabled           ? L"点击此处重新启用"
-                              : v.count < 2        ? L"打开两个普通窗口即可切换"
-                              : v.group == v.count ? L"所有窗口已在当前组"
-                              : !v.smart           ? L"单击侧栏预览即可切换"
-                              : v.right            ? L"移到屏幕右边缘唤出侧栏"
-                                                   : L"移到屏幕左边缘唤出侧栏";
-        text(hint, 45, 144, 216, 23, 12.5f, 0xffc7c9eb);
+        text(pick(L"台前调度", L"Window groups"), 44, 73, 156, 36, ui::chinese ? 23.f : 19.f, white, true);
+        toggle(ui::chinese ? 165.f : 204.f, 81, v.enabled, true);
+        std::wstring label = ui::mode(v.enabled, v.focus);
+        if (v.enabled) {
+            label += L"   ·   " + std::to_wstring(v.count);
+            label += pick(L" 个窗口", v.count == 1 ? L" window" : L" windows");
+        }
+        text(label.c_str(), 45, 111, 211, 25, 14, 0xffe8e9ff);
+        const wchar_t *hint =
+            !v.enabled                ? pick(L"点击此处重新启用", L"Click here to resume")
+            : v.count < 2             ? pick(L"打开两个普通窗口即可切换", L"Open two windows to switch")
+            : v.group == v.count      ? pick(L"所有窗口已在当前组", L"All windows are in one group")
+            : !v.smart && !v.edgeOnly ? pick(L"单击侧栏预览即可切换", L"Click a preview to switch")
+            : v.right ? pick(L"移到屏幕右边缘唤出侧栏", L"Move to the right edge for previews")
+                      : pick(L"移到屏幕左边缘唤出侧栏", L"Move to the left edge for previews");
+        text(hint, 45, 144, 216, 23, 12.5f, 0xffdce0ff);
     }
     void panel(const View &v) {
         g.Clear(paper);
         icon(v.logo, 24, 15, 25);
-        text(L"窗翎", 56, 9, 54, 36, 17, ink, true);
-        text(L"PanePlume", 101, 10, 107, 36, 14, muted);
+        text(ui::name(), 56, 9, 210, 36, 17, ink, true);
+        if (v.hover == LanguageMenu) box(275, 10, 114, 34, 8, 0xffe7e9f3);
+        Pen globe(muted, 1.2f);
+        g.DrawEllipse(&globe, 285, 20, 14, 14);
+        g.DrawEllipse(&globe, 289, 20, 6, 14);
+        line(285, 27, 299, 27, muted, 1.1f);
+        text(pick(L"简体中文", L"English"), 302, 10, 65, 34, 13, ink, false, true);
+        line(371, 25, 375, 29, muted, 1.4f);
+        line(375, 29, 379, 25, muted, 1.4f);
         if (v.hover == Close) box(435, 10, 36, 34, 8, 0xffe04b58);
         if (v.hover == Minimize) box(395, 10, 36, 34, 8, 0xffe7e9f3);
         line(407, 27, 419, 27, ink, 1.4f);
@@ -172,21 +200,26 @@ struct Canvas {
         Pen power(accent, 1.7f);
         g.DrawArc(&power, 49, 415, 14, 14, -60, 300);
         line(56, 414, 56, 421, accent, 1.7f);
-        text(L"专注模式", 80, 215, 225, 24, 15, ink, true);
-        text(L"切换时，自动最小化组外的普通窗口", 80, 239, 302, 22, 12.5f, muted);
+        text(ui::focus(), 80, 215, 225, 24, 15, ink, true);
+        text(pick(L"切换时，自动最小化组外的普通窗口", L"Minimize windows outside the active group"), 80, 239,
+             302, 22, 12.5f, muted);
         toggle(402, 228, v.focus);
-        text(L"智能隐藏", 80, 281, 225, 24, 15, ink, true);
-        text(v.edgeOnly ? L"仅靠边显示已启用，可在窗口选项里更改" : L"窗口与侧栏重叠时，侧栏退到屏幕边缘", 80,
-             305, 312, 22, 12.5f, muted);
+        text(ui::smartHide(), 80, 281, 225, 24, 15, ink, true);
+        text(v.edgeOnly
+                 ? pick(L"仅靠边显示已启用，可在窗口选项里更改",
+                        L"Edge only is on. Change it in Window options.")
+                 : pick(L"窗口与侧栏重叠时，侧栏退到屏幕边缘", L"Hide previews when a window overlaps them"),
+             80, 305, 312, 22, 12.5f, muted);
         toggle(402, 294, v.edgeOnly || v.smart);
-        text(L"侧栏位置", 80, 350, 200, 33, 15, ink, true);
+        text(pick(L"侧栏位置", L"Preview strip"), 80, 350, 200, 33, 15, ink, true);
         box(326, 351, 118, 32, 9, 0xffeff0f6);
         box(v.right ? 385 : 328, 353, 57, 28, 7, white, 0xffe1e3ee);
-        text(L"左侧", 326, 351, 59, 32, 13, v.right ? muted : accent, !v.right, true);
-        text(L"右侧", 385, 351, 59, 32, 13, v.right ? accent : muted, v.right, true);
-        text(L"登录时启动", 80, 406, 210, 32, 15, ink, true);
+        text(pick(L"左侧", L"Left"), 326, 351, 59, 32, 13, v.right ? muted : accent, !v.right, true);
+        text(pick(L"右侧", L"Right"), 385, 351, 59, 32, 13, v.right ? accent : muted, v.right, true);
+        text(pick(L"登录时启动", L"Start at sign-in"), 80, 406, 210, 32, 15, ink, true);
 #ifdef PANEPLUME_STORE
-        text(L"在系统设置中管理  ›", 287, 406, 157, 32, 13, accent, false, true);
+        text(pick(L"在系统设置中管理  ›", L"Windows settings  ›"), 287, 406, 157, 32, 13, accent, false,
+             true);
 #else
         toggle(402, 411, v.startup);
 #endif
@@ -194,40 +227,54 @@ struct Canvas {
             float x = 49.f + 5 * i;
             line(x, 481.f - i * 2, x + 4, 474.f - i * 2, accent, 1.8f);
         }
-        text(v.systemMotion ? L"切换动画" : L"系统已关闭动画", 80, 460, 180, 32, 15, ink, true);
+        text(v.systemMotion ? pick(L"切换动画", L"Animation") : pick(L"系统已关闭动画", L"Motion is off"), 80,
+             460, 180, 32, 15, ink, true);
         box(267, 460, 177, 32, 9, 0xffeff0f6);
         int mode = v.systemMotion ? v.motion : 2;
         box(269.f + 59 * mode, 462, 55, 28, 7, white, 0xffe1e3ee);
-        const wchar_t *options[] = {L"自然", L"轻快", L"关闭"};
+        const wchar_t *options[] = {pick(L"自然", L"Natural"), pick(L"轻快", L"Quick"),
+                                    pick(L"关闭", L"Off")};
         for (int i = 0; i < 3; i++)
-            text(options[i], 267.f + 59 * i, 460, 59, 32, 13, i == mode ? accent : muted, i == mode, true);
+            text(options[i], 267.f + 59 * i, 460, 59, 32, ui::chinese ? 13.f : 12.5f,
+                 i == mode ? accent : muted, i == mode, true);
         box(48, 527, 10, 8, 1.5f, 0, accent);
         box(53, 531, 11, 9, 1.5f, 0xffeeedff, accent);
-        text(L"窗翎动画优先", 80, 508, 260, 25, 15, ink, true);
-        const wchar_t *detail = !v.systemMotion || v.motion == 2 ? L"启用切换动画后生效"
-                                : !v.nativeMotion                ? L"Windows 已关闭最小化动画"
-                                : v.preferStage                  ? L"切换后会重新启用该窗口的系统动画"
-                                                                 : L"关闭时，最小化和还原交给 Windows";
+        text(pick(L"窗翎动画优先", L"Prefer PanePlume animations"), 80, 508, 260, 25, 15, ink, true);
+        const wchar_t *detail =
+            !v.systemMotion || v.motion == 2
+                ? pick(L"启用切换动画后生效", L"Turn on animations to use this option")
+            : !v.nativeMotion ? pick(L"Windows 已关闭最小化动画", L"Windows minimize animations are off")
+            : v.preferStage
+                ? pick(L"切换后会重新启用该窗口的系统动画", L"Restores system animations after each switch")
+                : pick(L"关闭时，最小化和还原交给 Windows", L"Use Windows animations when this is off");
         text(detail, 80, 533, 309, 23, 12.5f, muted);
         toggle(402, 521, v.preferStage);
-        text(L"切换到上一组", 25, 579, 170, 25, 13, muted);
-        std::wstring status = L"Ctrl  +  Alt  +  空格";
+        text(pick(L"切换到上一组", L"Previous group"), 25, 579, 170, 25, 13, muted);
+        std::wstring status = pick(L"Ctrl  +  Alt  +  空格", L"Ctrl  +  Alt  +  Space");
         if (!v.hotkey) {
             if (!v.hotkeyError)
-                status = L"测试模式 · 未注册";
+                status = pick(L"测试模式 · 未注册", L"Test mode · No shortcut");
             else if (v.hotkeyError == ERROR_HOTKEY_ALREADY_REGISTERED)
-                status = L"Ctrl + Alt + 空格 已被占用";
+                status = pick(L"Ctrl + Alt + 空格 已被占用", L"Ctrl + Alt + Space is in use");
             else
-                status = L"快捷键注册失败 (" + std::to_wstring(v.hotkeyError) + L")";
+                status =
+                    pick(L"快捷键注册失败 (", L"Shortcut error (") + std::to_wstring(v.hotkeyError) + L")";
         }
         text(status.c_str(), 232, 579, 228, 25, 13, v.hotkey ? ink : muted, false, true);
-        text(L"把侧栏窗口加入当前组", 25, 608, 212, 25, 13, muted);
-        text(L"向内拖动或 Shift + 单击", 250, 608, 210, 25, 13, ink, false, true);
+        text(pick(L"把侧栏窗口加入当前组", L"Add a window to this group"), 25, 608, 212, 25, 13, muted);
+        text(pick(L"向内拖动或 Shift + 单击", L"Drag inward or Shift-click"), 250, 608, 210, 25, 13, ink,
+             false, true);
         line(24, 644, 460, 644, 0xffe0e3ef);
-        std::wstring group = v.group > 1 ? L"解散当前组 (" + std::to_wstring(v.group) + L")" : L"当前未分组";
+        std::wstring group = v.group > 1
+                                 ? pick(L"解散当前组 (", L"Ungroup (") + std::to_wstring(v.group) + L")"
+                                 : pick(L"当前未分组", L"No group");
         text(group.c_str(), 24, 650, 171, 36, 13, v.group > 1 ? accent : muted);
-        text(L"窗口选项  ⌄", 170, 650, 144, 36, 13, v.hover == Options ? accent : muted, false, true);
-        text(L"退出窗翎", 380, 650, 80, 36, 13, v.hover == Quit ? accent : muted);
+        auto optionsInk = v.hover == Options ? accent : muted;
+        text(pick(L"窗口选项", L"Window options"), 162, 650, 144, 36, 13, optionsInk, false, true);
+        float mark = ui::chinese ? 273.f : 291.f;
+        line(mark - 3, 667, mark, 670, optionsInk, 1.3f);
+        line(mark, 670, mark + 3, 667, optionsInk, 1.3f);
+        text(ui::quit(), 356, 650, 110, 36, 13, v.hover == Quit ? accent : muted, false, true);
         if (v.keyboard != None) {
             auto a = buttons[v.keyboard];
             box(a.x + 1.f, a.y + 1.f, a.w - 2.f, a.h - 2.f, 8, 0, accent);
@@ -235,6 +282,15 @@ struct Canvas {
     }
 };
 
+template <typename Draw> void render(HDC output, int width, int pixels, Draw draw) {
+    Graphics g(output);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
+    float d = (float)pixels / width;
+    g.ScaleTransform(d, d);
+    Canvas c{g};
+    draw(c);
+}
 template <typename Draw> void paint(HWND hwnd, int width, Draw draw) {
     PAINTSTRUCT ps{};
     HDC dc = BeginPaint(hwnd, &ps);
@@ -244,15 +300,7 @@ template <typename Draw> void paint(HWND hwnd, int width, Draw draw) {
         HDC m = CreateCompatibleDC(dc);
         HBITMAP bmp = CreateCompatibleBitmap(dc, r.right, r.bottom);
         auto prev = SelectObject(m, bmp);
-        {
-            Graphics g(m);
-            g.SetSmoothingMode(SmoothingModeAntiAlias);
-            g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
-            float d = (float)r.right / width;
-            g.ScaleTransform(d, d);
-            Canvas c{g};
-            draw(c);
-        }
+        render(m, width, r.right, draw);
         BitBlt(dc, 0, 0, r.right, r.bottom, m, 0, 0, SRCCOPY);
         SelectObject(m, prev);
         DeleteObject(bmp);
@@ -261,6 +309,11 @@ template <typename Draw> void paint(HWND hwnd, int width, Draw draw) {
     EndPaint(hwnd, &ps);
 }
 } // namespace
+#ifdef PANEPLUME_LAYOUT_TEST
+void testPanel(HDC target, int width, const View &v) {
+    render(target, panelWidth, width, [&](Canvas &c) { c.panel(v); });
+}
+#endif
 void paintPanel(HWND hwnd, const View &v) {
     paint(hwnd, panelWidth, [&](Canvas &c) { c.panel(v); });
 }

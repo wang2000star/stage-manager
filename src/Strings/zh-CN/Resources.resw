@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="AppDisplayName" xml:space="preserve"><value>窗翎</value></data>
+  <data name="AppDescription" xml:space="preserve"><value>在屏幕边缘预览、分组和切换窗口</value></data>
+</root>
