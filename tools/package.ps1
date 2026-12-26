@@ -29,6 +29,6 @@ try {
     }
 } finally {$a.Dispose()}
 $sum=(Get-FileHash $zip).Hash.ToLowerInvariant()
-"$sum  $(Split-Path $zip -Leaf)" | Set-Content "$zip.sha256" -Encoding ascii
+"$sum  $(Split-Path $zip -Leaf)`n" | Set-Content "$zip.sha256" -Encoding ascii -NoNewline
 Get-Item $zip |Select-Object Name,Length
 Get-Content "$zip.sha256"
