@@ -1,0 +1,4 @@
+build/
+发布/
+*.obj
+*.pdb
